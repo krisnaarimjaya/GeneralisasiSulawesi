@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Kurva S Sulawesi (Bobot Hierarkis Presisi)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .tree-line { position: relative; }
+        .tree-line::before {
+            content: '';
+            position: absolute;
+            top: -16px;
+            left: -20px;
+            width: 16px;
+            height: 34px;
+            border-left: 2px solid #cbd5e1;
+            border-bottom: 2px solid #cbd5e1;
+            border-bottom-left-radius: 6px;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .kpi-card { transition: transform 0.2s; }
+        .kpi-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="p-4 md:p-6 min-h-screen">
+
+<div class="max-w-[1400px] mx-auto space-y-6">
+    <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-map-location-dot"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight" id="headerTitle">Dashboard Kurva S Sulawesi (Bobot Hierarkis Presisi)</h1>
+                <p class="text-sm text-slate-500 font-medium" id="headerDates">Memuat jadwal...</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openProjectModal()" class="px-4 py-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-gear"></i> Pengaturan Proyek
+            </button>
+            <button onclick="exportJSON()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-download"></i> Export Data
+            </button>
+            <button onclick="importJSON()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-upload"></i> Import Data
+            </button>
+            <button onclick="resetDefaultData()" class="px-4 py-2 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-600 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-rotate-left"></i> Reset Baseline
+            </button>
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 kpi-card flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-chart-line"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Target Kumulatif</p>
+                <div class="text-2xl font-black text-slate-800" id="kpiTarget">0.00%</div>
+                <p class="text-xs font-medium text-slate-500 mt-0.5" id="kpiWeekInfo">Hingga Minggu Ini</p>
+            </div>
+        </div>
+        
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 kpi-card flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-list-check"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Realisasi Saat Ini</p>
+                <div class="text-2xl font-black text-slate-800" id="kpiRealisasi">0.00%</div>
+                <p class="text-xs font-medium text-slate-500 mt-0.5">Progres Selesai</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 kpi-card flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl shrink-0" id="kpiDeviasiBg">
+                <i id="kpiDeviasiIcon" class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Deviasi Progres</p>
+                <div class="text-2xl font-black text-slate-800" id="kpiDeviasi">0.00%</div>
+                <p class="text-xs font-bold mt-0.5" id="kpiDeviasiStatus">On Track</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 kpi-card flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Modul / Item Selesai</p>
+                <div class="text-2xl font-black text-slate-800" id="kpiTaskCount">0 / 0</div>
+                <p class="text-xs font-medium text-slate-500 mt-0.5">Sub-Pekerjaan</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-area text-blue-500"></i> Kurva S Target vs Realisasi (60 Minggu)
+                </h2>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-semibold text-slate-500">Minggu Berjalan:</label>
+                    <div id="currentWeekDisplay" class="px-3 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-sm font-bold shadow-inner">
+                        Mg Ke-1
+                    </div>
+                </div>
+            </div>
+            <div class="relative w-full flex-1 min-h-[340px]">
+                <canvas id="sCurveChart"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-emerald-500"></i> Progres Per 5 Tahapan Utama
+                </h2>
+            </div>
+            <div class="flex-1 overflow-y-auto pr-2 space-y-4 max-h-[350px]" id="aoiProgressList"></div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 md:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4 border-b border-slate-100 pb-4">
+            <div>
+                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-folder-tree text-indigo-500"></i> Manajemen Struktur Hierarki (Bobot Presisi)
+                </h2>
+                <p class="text-xs font-medium text-slate-500 mt-1">Struktur tertib sesuai bobot Tahap, AOI, Skala, dan Unsur (Penutup Lahan 25%, Lainnya 15%).</p>
+            </div>
+        </div>
+
+        <div id="tree-container" class="space-y-6"></div>
+    </div>
+</div>
+
+<div id="projectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+        <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50/50">
+            <h3 class="text-lg font-bold text-slate-800">Pengaturan Proyek Utama (60 Minggu)</h3>
+            <button onclick="closeModal('projectModal')" class="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form onsubmit="saveProjectSettings(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Judul Pekerjaan</label>
+                <input type="text" id="inputProjTitle" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tanggal Mulai</label>
+                    <input type="date" id="inputProjStart" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tanggal Akhir</label>
+                    <input type="date" id="inputProjEnd" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" onclick="closeModal('projectModal')" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl transition">Batal</button>
+                <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// --- GENERATOR DATA DENGAN BOBOT HIERARKIS PRESISI ---
+function generateDefault60WeeksData() {
+    const aois = [
+        { id: 'tahap_1', name: '1. Persiapan Produksi Peta Dasar Skala Menengah dan Kecil (Bobot: 5%)', weight: 5, collapsed: false },
+        { id: 'tahap_2', name: '2. Proses seamless geodatabase Peta Dasar skala 1:5.000 (Bobot: 20%)', weight: 20, collapsed: false },
+        { id: 'tahap_3', name: '3. Proses Generalisasi Peta Dasar (Bobot: 50%)', weight: 50, collapsed: false },
+        { id: 'tahap_4', name: '4. Integrasi dan Publikasi Data Berkelanjutan (Bobot: 20%)', weight: 20, collapsed: false },
+        { id: 'tahap_5', name: '5. Pelaporan Produksi Peta Dasar (Bobot: 5%)', weight: 5, collapsed: false }
+    ];
+
+    const tasks = [];
+    
+    const aoiTargetNames = [
+        'AOI 1: Bantaeng & Jeneponto (Bobot: 0.74%)', 
+        'AOI 2: Sisa Wilayah Sulsel (Bobot: 24.18%)', 
+        'AOI 3: Sulawesi Tengah (Bobot: 32.68%)', 
+        'AOI 4: Sulbar, Sulut & Gorontalo (Bobot: 22.98%)', 
+        'AOI 5: Sulawesi Tenggara (Bobot: 19.42%)'
+    ];
+    
+    const unsurNames = ['Bangunan & Fasum', 'Garis Pantai', 'Hipsografi', 'Penutup Lahan', 'Perairan', 'Transportasi & Utilitas'];
+    const skalaNames = ['Skala 1:25.000 (Bobot: 30%)', 'Skala 1:50.000 (Bobot: 25%)', 'Skala 1:250.000 (Bobot: 20%)', 'Skala 1:500.000 (Bobot: 15%)', 'Skala 1:1.000.000 (Bobot: 10%)'];
+
+    // Tahap 1: Setup Sekali di Awal (Total Bobot 5%)
+    ['Penyusunan Rencana Kerja & Laporan Pendahuluan', 'Menyiapkan 9 (sembilan) data primer', 'Menyiapkan data dasar geospasial', 'Setup Infrastruktur MPS'].forEach((sub, i) => {
+        tasks.push({
+            id: `t_0_${i+1}`, aoiId: 'tahap_1', subCategory: 'Persiapan', name: `${i+1}. ${sub}`,
+            startWeek: 1, endWeek: 4, completed: false, completedWeek: null
+        });
+    });
+
+    // Tahap 2: AOI -> Unsur (Total Bobot 20%)
+    aoiTargetNames.forEach((aoiName, aoiIdx) => {
+        const startW = 5 + (aoiIdx * 10);
+        unsurNames.forEach((unsur, unsurIdx) => {
+            tasks.push({
+                id: `t2_${aoiIdx}_${unsurIdx}`, 
+                aoiId: 'tahap_2', 
+                subCategory: `${aoiName}`, 
+                name: `Seamless & QC 5K - ${unsur}`,
+                startWeek: startW, endWeek: startW + 8, 
+                completed: false, completedWeek: null
+            });
+        });
+    });
+
+    // Tahap 3: AOI -> Skala -> Unsur (Total Bobot 50%)
+    aoiTargetNames.forEach((aoiName, aoiIdx) => {
+        const startW = 10 + (aoiIdx * 10);
+        skalaNames.forEach((skala, skalaIdx) => {
+            unsurNames.forEach((unsur, unsurIdx) => {
+                tasks.push({
+                    id: `t3_${aoiIdx}_${skalaIdx}_${unsurIdx}`, 
+                    aoiId: 'tahap_3', 
+                    subCategory: `${aoiName} | ${skala}`, 
+                    name: `Generalisasi & QC - ${unsur}`,
+                    startWeek: startW, endWeek: startW + 9, 
+                    completed: false, completedWeek: null
+                });
+            });
+        });
+    });
+
+    // Tahap 4: Integrasi & Publikasi Berkelanjutan (Total Bobot 20%)
+    aoiTargetNames.forEach((aoiName, i) => {
+        tasks.push({
+            id: `t_3_${i+1}`, aoiId: 'tahap_4', subCategory: 'Integrasi Regional',
+            name: `Integrasi Output ${aoiName} + Seamless Database`,
+            startWeek: 15 + (i * 10), endWeek: 20 + (i * 10), 
+            completed: false, completedWeek: null
+        });
+    });
+
+    // Tahap 5: Pelaporan (Total Bobot 5%)
+    for (let i = 1; i <= 30; i++) {
+        const startW = (i - 1) * 2 + 1;
+        const endW = Math.min(60, startW + 1);
+        tasks.push({
+            id: `t5_2w_${i}`, aoiId: 'tahap_5', subCategory: 'Laporan Berkala 2 Mingguan (30 Periode)',
+            name: `Laporan 2 Mingguan Periode Ke-${i} (Mg ${startW}-${endW})`,
+            startWeek: startW, endWeek: endW, completed: false, completedWeek: null
+        });
+    }
+
+    tasks.push(
+        { id: 't5_sem_1', aoiId: 'tahap_5', subCategory: 'Laporan Semester (2 Anak Laporan)', name: 'Laporan Semester 1 (Tengah Tahun)', startWeek: 24, endWeek: 28, completed: false, completedWeek: null },
+        { id: 't5_sem_2', aoiId: 'tahap_5', subCategory: 'Laporan Semester (2 Anak Laporan)', name: 'Laporan Semester 2 / Akhir Tahun', startWeek: 56, endWeek: 60, completed: false, completedWeek: null }
+    );
+
+    return {
+        projectTitle: 'Dashboard Paket Pekerjaan Generalisasi Sulawesi',
+        startDate: '2025-11-25',
+        endDate: '2027-01-18',
+        currentWeek: 1,
+        totalWeeks: 60,
+        aois: aois,
+        tasks: tasks
+    };
+}
+
+let state = {};
+let sCurveChart = null;
+
+window.onload = function() {
+    loadState();
+    ensureTreeState();
+    calculateProjectDates();
+    renderApp();
+};
+
+function loadState() {
+    const saved = localStorage.getItem('sulawesi_hierarchical_weights_v2');
+    if (saved) {
+        try { 
+            state = JSON.parse(saved); 
+            if(!state.tasks || state.tasks.length < 50) {
+                state = generateDefault60WeeksData();
+            }
+        } catch(e) { 
+            state = generateDefault60WeeksData(); 
+        }
+    } else {
+        state = generateDefault60WeeksData();
+    }
+}
+
+// Pastikan state lama tetap kompatibel dengan tree bertingkat.
+function ensureTreeState() {
+    if (!state.treeState) state.treeState = {};
+    state.aois.forEach(a => {
+        if (typeof a.treeOpen !== 'boolean') a.treeOpen = true;
+    });
+}
+
+function saveState() {
+    localStorage.setItem('sulawesi_hierarchical_weights_v2', JSON.stringify(state));
+}
+
+function resetDefaultData() {
+    if (confirm('Kembalikan data ke pengaturan bobot hierarkis default? Semua progres akan di-reset.')) {
+        state = generateDefault60WeeksData();
+        ensureTreeState();
+        localStorage.removeItem('sulawesi_hierarchical_weights_v2');
+        calculateProjectDates();
+        renderApp();
+    }
+}
+
+function calculateProjectDates() {
+    const start = new Date(state.startDate);
+    const today = new Date();
+    if (isNaN(start)) return;
+    state.totalWeeks = 60;
+    const daysPassed = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+    state.currentWeek = daysPassed < 0 ? 1 : Math.min(60, Math.floor(daysPassed / 7) + 1);
+}
+
+// --- FUNGSI UTAMA KALKULASI BOBOT HIERARKIS PRESISI ---
+function calculateWeights() {
+    const stageWeights = {
+        'tahap_1': 5.0,
+        'tahap_2': 20.0,
+        'tahap_3': 50.0,
+        'tahap_4': 20.0,
+        'tahap_5': 5.0
+    };
+
+    const aoiWeights = [0.0074, 0.2418, 0.3268, 0.2298, 0.1942]; // AOI 1 s.d 5
+
+    state.aois.forEach(aoi => {
+        aoi.weight = stageWeights[aoi.id] || 0;
+    });
+
+    state.tasks.forEach(t => {
+        if (t.aoiId === 'tahap_1') {
+            t.effectiveWeight = stageWeights['tahap_1'] / 4;
+        } else if (t.aoiId === 'tahap_4') {
+            t.effectiveWeight = stageWeights['tahap_4'] / 5;
+        } else if (t.aoiId === 'tahap_5') {
+            t.effectiveWeight = stageWeights['tahap_5'] / 32;
+        } else {
+            let aoiIdx = -1;
+            if (t.subCategory.includes('AOI 1:')) aoiIdx = 0;
+            else if (t.subCategory.includes('AOI 2:')) aoiIdx = 1;
+            else if (t.subCategory.includes('AOI 3:')) aoiIdx = 2;
+            else if (t.subCategory.includes('AOI 4:')) aoiIdx = 3;
+            else if (t.subCategory.includes('AOI 5:')) aoiIdx = 4;
+
+            if (aoiIdx === -1) {
+                t.effectiveWeight = 0;
+                return;
+            }
+
+            const wAoi = aoiWeights[aoiIdx];
+            const unsurW = t.name.includes('Penutup Lahan') ? 0.25 : 0.15;
+
+            if (t.aoiId === 'tahap_2') {
+                // Tahap 2: 20% * wAoi * unsurW
+                t.effectiveWeight = stageWeights['tahap_2'] * wAoi * unsurW;
+            } else if (t.aoiId === 'tahap_3') {
+                // Tahap 3: 50% * wAoi * scaleW * unsurW
+                let scaleW = 0.10;
+                if (t.subCategory.includes('Skala 1:25.000')) scaleW = 0.30;
+                else if (t.subCategory.includes('Skala 1:50.000')) scaleW = 0.25;
+                else if (t.subCategory.includes('Skala 1:250.000')) scaleW = 0.20;
+                else if (t.subCategory.includes('Skala 1:500.000')) scaleW = 0.15;
+                else if (t.subCategory.includes('Skala 1:1.000.000')) scaleW = 0.10;
+
+                t.effectiveWeight = stageWeights['tahap_3'] * wAoi * scaleW * unsurW;
+            }
+        }
+    });
+}
+
+function renderApp() {
+    calculateWeights();
+    
+    document.getElementById('headerTitle').innerText = state.projectTitle || 'Dashboard Kurva S Sulawesi';
+    document.getElementById('headerDates').innerText = `${formatDateID(state.startDate)} s.d ${formatDateID(state.endDate)}`;
+    document.getElementById('currentWeekDisplay').innerText = `Mg Ke-${state.currentWeek} (Hari Ini)`;
+
+    const totalRealisasi = state.tasks.filter(t => t.completed).reduce((s, t) => s + t.effectiveWeight, 0);
+    
+    let totalTarget = 0;
+    state.tasks.forEach(t => {
+        if (state.currentWeek >= t.endWeek) {
+            totalTarget += t.effectiveWeight;
+        } else if (state.currentWeek >= t.startWeek && state.currentWeek < t.endWeek) {
+            const duration = (t.endWeek - t.startWeek) + 1;
+            const weeksDone = (state.currentWeek - t.startWeek) + 1;
+            totalTarget += (t.effectiveWeight / duration) * weeksDone;
+        }
+    });
+
+    const deviasi = totalRealisasi - totalTarget;
+
+    document.getElementById('kpiTarget').innerText = `${totalTarget.toFixed(2)}%`;
+    document.getElementById('kpiWeekInfo').innerText = `Hingga Mg ${state.currentWeek}`;
+    document.getElementById('kpiRealisasi').innerText = `${totalRealisasi.toFixed(2)}%`;
+
+    const devEl = document.getElementById('kpiDeviasi');
+    const devStatus = document.getElementById('kpiDeviasiStatus');
+    const devBg = document.getElementById('kpiDeviasiBg');
+    const devIcon = document.getElementById('kpiDeviasiIcon');
+
+    devEl.innerText = `${deviasi > 0 ? '+' : ''}${deviasi.toFixed(2)}%`;
+    if (deviasi >= 0) {
+        devStatus.innerText = 'On Track / Ahead';
+        devStatus.className = 'text-xs font-bold mt-0.5 text-emerald-600';
+        devBg.className = 'w-12 h-12 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-xl shrink-0';
+        devIcon.className = 'fa-solid fa-circle-check';
+        devEl.className = 'text-2xl font-black text-emerald-600';
+    } else if (deviasi > -10) {
+        devStatus.innerText = 'Minor Lagging';
+        devStatus.className = 'text-xs font-bold mt-0.5 text-amber-600';
+        devBg.className = 'w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-xl shrink-0';
+        devIcon.className = 'fa-solid fa-triangle-exclamation';
+        devEl.className = 'text-2xl font-black text-amber-600';
+    } else {
+        devStatus.innerText = 'Critical Delay';
+        devStatus.className = 'text-xs font-bold mt-0.5 text-rose-600';
+        devBg.className = 'w-12 h-12 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-xl shrink-0';
+        devIcon.className = 'fa-solid fa-circle-xmark';
+        devEl.className = 'text-2xl font-black text-rose-600';
+    }
+
+    document.getElementById('kpiTaskCount').innerText = `${state.tasks.filter(t=>t.completed).length} / ${state.tasks.length}`;
+
+    renderAOIProgress();
+    renderTree();
+    renderChart();
+}
+
+function renderAOIProgress() {
+    const listEl = document.getElementById('aoiProgressList');
+    listEl.innerHTML = '';
+    state.aois.forEach(aoi => {
+        const aoiTasks = state.tasks.filter(t => t.aoiId === aoi.id);
+        const aoiCompletedWeight = aoiTasks.filter(t => t.completed).reduce((s, t) => s + t.effectiveWeight, 0);
+        const aoiProgressPercent = aoi.weight > 0 ? (aoiCompletedWeight / aoi.weight) * 100 : 0;
+        const colorClass = aoiProgressPercent >= 100 ? 'bg-emerald-500' : 'bg-blue-500';
+
+        listEl.innerHTML += `
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between items-end">
+                    <span class="text-[12px] font-bold text-slate-700 truncate pr-2">${aoi.name}</span>
+                    <span class="text-[11px] font-bold text-slate-500 shrink-0">${aoiProgressPercent.toFixed(1)}%</span>
+                </div>
+                <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                    <div class="h-2 ${colorClass} transition-all duration-500" style="width: ${Math.min(100, aoiProgressPercent)}%"></div>
+                </div>
+            </div>`;
+    });
+}
+
+function renderTree() {
+    const container = document.getElementById('tree-container');
+    container.innerHTML = '';
+
+    if (state.aois.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-400">Belum ada Tahapan Utama.</div>`;
+        return;
+    }
+
+    state.aois.forEach(aoi => {
+        const aoiTasks = state.tasks.filter(t => t.aoiId === aoi.id);
+        const aoiCompletedWeight = aoiTasks.filter(t => t.completed)
+            .reduce((s, t) => s + t.effectiveWeight, 0);
+        const aoiProgressPercent = aoi.weight > 0
+            ? (aoiCompletedWeight / aoi.weight) * 100 : 0;
+
+        const stageOpen = aoi.treeOpen !== false;
+
+        const aoiCard = document.createElement('div');
+        aoiCard.className = "bg-white border border-slate-200 rounded-xl overflow-hidden shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] transition-all";
+
+        const stageAllDone = aoiTasks.length > 0 && aoiTasks.every(t => t.completed);
+        const stageSomeDone = aoiTasks.some(t => t.completed) && !stageAllDone;
+
+        let bodyHTML = '';
+
+        if (stageOpen) {
+            if (aoi.id === 'tahap_2') {
+                // Tahap 2: Tahap -> AOI -> Unsur -> Task
+                const groups = {};
+                aoiTasks.forEach(t => {
+                    const g = t.subCategory || 'Umum';
+                    if (!groups[g]) groups[g] = [];
+                    groups[g].push(t);
+                });
+
+                bodyHTML = Object.entries(groups).map(([groupName, tasks]) => {
+                    const groupKey = `t2_${btoa(unescape(encodeURIComponent(groupName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const open = state.treeState?.[groupKey] !== false;
+                    const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                    const someDone = tasks.some(t => t.completed) && !allDone;
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${groupKey}')"
+                                    class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox"
+                                    ${allDone ? 'checked' : ''}
+                                    ${someDone ? 'data-indeterminate="true"' : ''}
+                                    onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(groupName)}')"
+                                    class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${groupName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500 shrink-0">${tasks.filter(t=>t.completed).length}/${tasks.length} Selesai</span>
+                        </div>
+                        ${open ? `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pl-10">
+                            ${tasks.map(task => taskHTML(task)).join('')}
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+
+            } else if (aoi.id === 'tahap_3') {
+                // Tahap 3: Tahap -> AOI -> Skala -> Unsur/Task
+                const aoiGroups = {};
+                aoiTasks.forEach(t => {
+                    const parts = (t.subCategory || 'Umum').split(' | ');
+                    const aoiName = parts[0] || 'Umum';
+                    const scaleName = parts[1] || 'Umum';
+                    if (!aoiGroups[aoiName]) aoiGroups[aoiName] = {};
+                    if (!aoiGroups[aoiName][scaleName]) aoiGroups[aoiName][scaleName] = [];
+                    aoiGroups[aoiName][scaleName].push(t);
+                });
+
+                bodyHTML = Object.entries(aoiGroups).map(([aoiName, scales]) => {
+                    const aoiKey = `tree_t3_aoi_${btoa(unescape(encodeURIComponent(aoiName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const aoiOpen = state.treeState?.[aoiKey] !== false;
+                    const aoiLeafTasks = Object.values(scales).flat();
+                    const aoiAllDone = aoiLeafTasks.length > 0 && aoiLeafTasks.every(t=>t.completed);
+                    const aoiSomeDone = aoiLeafTasks.some(t=>t.completed) && !aoiAllDone;
+
+                    const scalesHTML = Object.entries(scales).map(([scaleName, tasks]) => {
+                        const scaleKey = `tree_t3_scale_${btoa(unescape(encodeURIComponent(aoiName + '|' + scaleName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                        const scaleOpen = state.treeState?.[scaleKey] !== false;
+                        const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                        const someDone = tasks.some(t => t.completed) && !allDone;
+
+                        return `
+                        <div class="ml-8 mb-3 bg-white border border-slate-200 rounded-lg overflow-hidden">
+                            <div class="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-200">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <button onclick="toggleTreeNode('${scaleKey}')"
+                                        class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                        <i class="fa-solid ${scaleOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[10px]"></i>
+                                    </button>
+                                    <input type="checkbox"
+                                        ${allDone ? 'checked' : ''}
+                                        ${someDone ? 'data-indeterminate="true"' : ''}
+                                        onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(tasks[0].subCategory)}')"
+                                        class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                    <span class="text-xs font-bold text-slate-700 truncate">${scaleName}</span>
+                                </div>
+                                <span class="text-[10px] font-semibold text-slate-500">${tasks.filter(t=>t.completed).length}/${tasks.length}</span>
+                            </div>
+                            ${scaleOpen ? `
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 p-3">
+                                ${tasks.map(task => taskHTML(task)).join('')}
+                            </div>` : ''}
+                        </div>`;
+                    }).join('');
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${aoiKey}')"
+                                    class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${aoiOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox"
+                                    ${aoiAllDone ? 'checked' : ''}
+                                    ${aoiSomeDone ? 'data-indeterminate="true"' : ''}
+                                    onclick="toggleTaskSet(event, '${aoi.id}', '${escapeJS(aoiName)}')"
+                                    class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${aoiName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500">${aoiLeafTasks.filter(t=>t.completed).length}/${aoiLeafTasks.length}</span>
+                        </div>
+                        ${aoiOpen ? scalesHTML : ''}
+                    </div>`;
+                }).join('');
+
+            } else {
+                // Tahap 1, 4, 5: existing group-parent behaviour, generalized.
+                const groups = {};
+                aoiTasks.forEach(t => {
+                    const g = t.subCategory || 'Umum';
+                    if (!groups[g]) groups[g] = [];
+                    groups[g].push(t);
+                });
+
+                bodyHTML = Object.entries(groups).map(([groupName, tasks]) => {
+                    const groupKey = `stage_${aoi.id}_${btoa(unescape(encodeURIComponent(groupName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const open = state.treeState?.[groupKey] !== false;
+                    const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                    const someDone = tasks.some(t => t.completed) && !allDone;
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${groupKey}')"
+                                    class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox"
+                                    ${allDone ? 'checked' : ''}
+                                    ${someDone ? 'data-indeterminate="true"' : ''}
+                                    onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(groupName)}')"
+                                    class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${groupName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500">${tasks.filter(t=>t.completed).length}/${tasks.length} Selesai</span>
+                        </div>
+                        ${open ? `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pl-10">
+                            ${tasks.map(task => taskHTML(task)).join('')}
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        aoiCard.innerHTML = `
+            <div class="bg-slate-100 px-5 py-3.5 flex items-center justify-between border-b border-slate-200 gap-3">
+                <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <button onclick="toggleStageTree('${aoi.id}')"
+                        class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                        <i class="fa-solid ${stageOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[13px]"></i>
+                    </button>
+                    <input type="checkbox"
+                        ${stageAllDone ? 'checked' : ''}
+                        ${stageSomeDone ? 'data-indeterminate="true"' : ''}
+                        onclick="toggleStageCheckbox(event, '${aoi.id}')"
+                        class="parent-check w-4 h-4 cursor-pointer accent-indigo-600 shrink-0">
+                    <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                        <span class="font-bold text-sm text-slate-800 truncate">${aoi.name}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${aoiProgressPercent >= 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'} shrink-0">${aoiProgressPercent.toFixed(1)}% Selesai</span>
+                    </div>
+                </div>
+            </div>
+            <div class="${stageOpen ? 'block' : 'hidden'} p-4 bg-white">${bodyHTML}</div>
+        `;
+
+        container.appendChild(aoiCard);
+    });
+
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.parent-check[data-indeterminate="true"]').forEach(cb => {
+            cb.indeterminate = true;
+        });
+    });
+}
+
+function taskHTML(task) {
+    return `
+        <div class="tree-line bg-white border border-slate-200 rounded-lg p-2.5 flex items-center justify-between gap-3 hover:border-indigo-300 transition-colors">
+            <div class="flex items-center gap-3 flex-1 min-w-0">
+                <input type="checkbox" ${task.completed ? 'checked' : ''}
+                    onclick="handleCheckboxClick(event, '${task.id}')"
+                    class="w-4 h-4 cursor-pointer accent-emerald-500 shrink-0">
+                <div class="flex flex-col min-w-0">
+                    <span class="text-[12px] font-bold ${task.completed ? 'text-slate-400 line-through' : 'text-slate-700'}">${task.name}</span>
+                    <div class="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                        <span>Mg ${task.startWeek}-${task.endWeek}</span>
+                        <span>Bobot: ${task.effectiveWeight.toFixed(4)}%</span>
+                        ${task.completed ? `<span class="text-emerald-600 font-semibold">• Selesai Mg ${task.completedWeek}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        </div>`;
+}
+
+function escapeJS(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function toggleStageTree(id) {
+    const aoi = state.aois.find(a => a.id === id);
+    if (!aoi) return;
+    aoi.treeOpen = aoi.treeOpen === false;
+    saveState();
+    renderTree();
+}
+
+function toggleTreeNode(key) {
+    if (!state.treeState) state.treeState = {};
+    state.treeState[key] = state.treeState[key] === false;
+    saveState();
+    renderTree();
+}
+
+function toggleStageCheckbox(event, stageId) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId);
+    toggleTaskCollection(tasks, `seluruh pekerjaan pada ${state.aois.find(a=>a.id===stageId)?.name || 'tahap ini'}`);
+}
+
+function toggleTaskSet(event, stageId, aoiName) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId && (t.subCategory || '').startsWith(aoiName));
+    toggleTaskCollection(tasks, aoiName);
+}
+
+function toggleTaskParent(event, stageId, groupName) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId && t.subCategory === groupName);
+    toggleTaskCollection(tasks, groupName);
+}
+
+function toggleTaskCollection(tasks, label) {
+    if (!tasks.length) return;
+    const allDone = tasks.every(t => t.completed);
+
+    if (allDone) {
+        if (confirm(`Batalkan status selesai untuk seluruh pekerjaan pada "${label}"?`)) {
+            tasks.forEach(t => {
+                t.completed = false;
+                t.completedWeek = null;
+            });
+            saveState();
+            renderApp();
+        }
+        return;
+    }
+
+    const defaultWeek = state.currentWeek || 1;
+    const inputWeek = prompt(
+        `Selesaikan seluruh pekerjaan pada "${label}"?\nMasukkan minggu penyelesaian (1-60):`,
+        defaultWeek
+    );
+
+    if (inputWeek !== null) {
+        const parsedWeek = parseInt(inputWeek);
+        if (!isNaN(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 60) {
+            tasks.forEach(t => {
+                t.completed = true;
+                t.completedWeek = parsedWeek;
+            });
+            saveState();
+            renderApp();
+        } else {
+            alert("Nomor minggu tidak valid! Masukkan angka antara 1 sampai 60.");
+        }
+    }
+}
+
+function handleCheckboxClick(event, id) {
+    event.preventDefault(); 
+    const task = state.tasks.find(t => t.id === id);
+    if (!task) return;
+
+    if (task.completed) {
+        if (confirm(`Batalkan status selesai untuk "${task.name}"?`)) {
+            task.completed = false;
+            task.completedWeek = null;
+            saveState(); renderApp();
+        }
+    } else {
+        const defaultWeek = state.currentWeek || 1;
+        const inputWeek = prompt(`Konfirmasi Minggu Penyelesaian untuk "${task.name}":\nMasukkan nomor minggu (1 - 60):`, defaultWeek);
+        if (inputWeek !== null) {
+            const parsedWeek = parseInt(inputWeek);
+            if (!isNaN(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 60) {
+                task.completed = true;
+                task.completedWeek = parsedWeek;
+                saveState(); renderApp();
+            } else {
+                alert("Nomor minggu tidak valid! Masukkan angka antara 1 sampai 60.");
+            }
+        }
+    }
+}
+
+function toggleGroupCheckbox(event, aoiId, groupName) {
+    event.preventDefault();
+    const tasksInGroup = state.tasks.filter(t => t.aoiId === aoiId && t.subCategory === groupName);
+    const allDone = tasksInGroup.every(t => t.completed);
+
+    if (allDone) {
+        if (confirm(`Batalkan seluruh sub-item di kelompok "${groupName}"?`)) {
+            tasksInGroup.forEach(t => { t.completed = false; t.completedWeek = null; });
+            saveState(); renderApp();
+        }
+    } else {
+        const defaultWeek = state.currentWeek || 1;
+        const inputWeek = prompt(`Selesaikan seluruh sub-item di "${groupName}"?\nMasukkan minggu penyelesaian (1-60):`, defaultWeek);
+        if (inputWeek !== null) {
+            const parsedWeek = parseInt(inputWeek);
+            if (!isNaN(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 60) {
+                tasksInGroup.forEach(t => { t.completed = true; t.completedWeek = parsedWeek; });
+                saveState(); renderApp();
+            } else {
+                alert("Nomor minggu tidak valid!");
+            }
+        }
+    }
+}
+
+function toggleCollapseAOI(id) { 
+    const aoi = state.aois.find(a=>a.id===id); 
+    if(aoi){ aoi.collapsed = !aoi.collapsed; saveState(); renderTree(); } 
+}
+
+function renderChart() {
+    const ctx = document.getElementById('sCurveChart').getContext('2d');
+    const labels = [];
+    const targetData = [];
+    const realisasiData = [];
+    let cumTarget = 0;
+
+    for (let w = 1; w <= 60; w++) {
+        labels.push(`Mg ${w}`);
+        let weekTargetWeight = 0;
+        state.tasks.forEach(t => {
+            if (w >= t.startWeek && w <= t.endWeek) {
+                const duration = (t.endWeek - t.startWeek) + 1;
+                weekTargetWeight += (t.effectiveWeight / duration);
+            }
+        });
+        cumTarget += weekTargetWeight;
+        targetData.push(parseFloat(cumTarget.toFixed(2)));
+
+        if (w <= state.currentWeek) {
+            let cumReal = 0;
+            state.tasks.forEach(t => {
+                if (t.completed && t.completedWeek <= w) {
+                    cumReal += t.effectiveWeight;
+                }
+            });
+            realisasiData.push(parseFloat(cumReal.toFixed(2)));
+        } else {
+            realisasiData.push(null);
+        }
+    }
+
+    if (sCurveChart) sCurveChart.destroy();
+    sCurveChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Target Kumulatif', data: targetData, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 },
+                { label: 'Realisasi Kumulatif', data: realisasiData, borderColor: '#10b981', backgroundColor: 'transparent', borderDash: [4, 4], fill: false, tension: 0.35, borderWidth: 3, pointRadius: 0, pointHoverRadius: 5 }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: { 
+                y: { min: 0, max: 100, ticks: { callback: v => v + '%' } }, 
+                x: { grid: { display: false }, ticks: { maxTicksLimit: 15 } } 
+            },
+            plugins: { tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y}%` } } }
+        }
+    });
+}
+
+function showModal(id) { document.getElementById(id).classList.remove('opacity-0', 'pointer-events-none'); }
+function closeModal(id) { document.getElementById(id).classList.add('opacity-0', 'pointer-events-none'); }
+
+function openProjectModal() {
+    document.getElementById('inputProjTitle').value = state.projectTitle;
+    document.getElementById('inputProjStart').value = state.startDate;
+    document.getElementById('inputProjEnd').value = state.endDate;
+    showModal('projectModal');
+}
+
+function saveProjectSettings(e) {
+    e.preventDefault();
+    state.projectTitle = document.getElementById('inputProjTitle').value;
+    state.startDate = document.getElementById('inputProjStart').value;
+    state.endDate = document.getElementById('inputProjEnd').value;
+    calculateProjectDates();
+    saveState(); closeModal('projectModal'); renderApp();
+}
+
+function formatDateID(dateStr) {
+    if(!dateStr) return '';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function exportJSON() { 
+    const dataStr="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(state, null, 2)); 
+    const dl=document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "Dashboard_Bobot_Hierarkis.json"); dl.click(); 
+}
+function importJSON() { 
+    const input=document.createElement('input'); input.type='file'; input.accept='application/json'; 
+    input.onchange=e=>{ 
+        const file=e.target.files[0]; const reader=new FileReader(); 
+        reader.readAsText(file, 'UTF-8'); 
+        reader.onload=ev=>{ 
+            try{ 
+                const content=JSON.parse(ev.target.result); 
+                if(content.aois&&content.tasks){ state=content; ensureTreeState(); calculateProjectDates(); saveState(); renderApp(); alert('Data berhasil diimpor!'); } 
+            }catch(err){alert('Format file JSON tidak valid!');} 
+        } 
+    }; 
+    input.click(); 
+}
+</script>
+</body>
+</html>
