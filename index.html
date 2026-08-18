@@ -223,6 +223,8 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 
+// ID dokumen tetap agar publik bisa membaca data yang sama
+const DOCUMENT_ID = "utama"; 
 let currentUser = null;
 let state = {};
 let sCurveChart = null;
@@ -242,10 +244,11 @@ auth.onAuthStateChanged(user => {
         userInfo.classList.remove('hidden');
         userInfo.innerText = `Hi, ${user.displayName.split(' ')[0]}`;
         
-        btnPengaturan.classList.remove('hidden');
-        btnPengaturan.classList.add('inline-flex');
-        
-        loadStateFromFirebase();
+        // Hanya tampilkan tombol pengaturan jika email sesuai aturan Anda
+        if (user.email === "krisnaarimjaya@gmail.com") {
+            btnPengaturan.classList.remove('hidden');
+            btnPengaturan.classList.add('inline-flex');
+        }
     } else {
         currentUser = null;
         loginBtn.classList.remove('hidden');
@@ -253,12 +256,11 @@ auth.onAuthStateChanged(user => {
         logoutBtn.classList.remove('inline-flex');
         userInfo.classList.add('hidden');
         userInfo.innerText = '';
-        
         btnPengaturan.classList.add('hidden');
-        btnPengaturan.classList.remove('inline-flex');
-        
-        loadStateLocal(); 
     }
+    
+    // Publik atau Admin tetap mengambil data yang sama dari Firestore
+    loadStateFromFirebase(); 
 });
 
 function loginGoogle() { auth.signInWithPopup(googleProvider); }
@@ -266,13 +268,18 @@ function logoutGoogle() { auth.signOut(); }
 
 // --- LOGIK LOAD & SAVE STATE ---
 function loadStateFromFirebase() {
-    db.collection('projects').doc(currentUser.uid).get().then(doc => {
+    db.collection('dashboard_data').doc(DOCUMENT_ID).get().then(doc => {
         if (doc.exists) {
             state = doc.data();
             ensureTreeState();
         } else {
-            state = generateDefault60WeeksData();
-            saveState();
+            // Jika dokumen belum ada dan yang login adalah admin, buat data awal
+            if (currentUser && currentUser.email === "krisnaarimjaya@gmail.com") {
+                state = generateDefault60WeeksData();
+                saveState();
+            } else {
+                state = generateDefault60WeeksData();
+            }
         }
         calculateProjectDates();
         renderApp();
@@ -290,18 +297,12 @@ function loadStateLocal() {
 }
 
 function saveState() {
-    if (currentUser) {
-        db.collection('projects').doc(currentUser.uid).set(state)
+    if (currentUser && currentUser.email === "krisnaarimjaya@gmail.com") {
+        db.collection('dashboard_data').doc(DOCUMENT_ID).set(state)
             .catch(error => console.error("Error menyimpan ke Firebase:", error));
     }
 }
 
-window.onload = function() {
-    if(firebaseConfig.apiKey === "API_KEY_ANDA") {
-        console.warn("Konfigurasi Firebase belum diatur. Menampilkan template default.");
-        loadStateLocal();
-    }
-};
 
 // --- FUNGSI GENERATOR DAN LOGIKA UTAMA APLIKASI ---
 function generateDefault60WeeksData() {
