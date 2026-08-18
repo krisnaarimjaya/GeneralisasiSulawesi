@@ -4,28 +4,38 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Kurva S Sulawesi (Bobot Hierarkis Presisi)</title>
+    
+    <!-- Chart.js & Tailwind & Fonts & Icons -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase SDK (Menggunakan versi 8 Compat untuk kemudahan integrasi dengan metode inline onclick) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
     <style>
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #f8fafc;
             color: #0f172a;
         }
+        
+        /* CSS Tree yang telah diperbaiki */
         .tree-line { position: relative; }
         .tree-line::before {
             content: '';
             position: absolute;
-            top: -16px;
-            left: -20px;
-            width: 16px;
-            height: 34px;
-            border-left: 2px solid #cbd5e1;
-            border-bottom: 2px solid #cbd5e1;
-            border-bottom-left-radius: 6px;
+            top: 50%;
+            left: -24px;
+            width: 20px;
+            height: 2px;
+            background-color: #cbd5e1;
+            transform: translateY(-50%);
         }
+        
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
@@ -33,54 +43,11 @@
         .kpi-card { transition: transform 0.2s; }
         .kpi-card:hover { transform: translateY(-2px); }
     </style>
-
-    <!-- Firebase Module SDK -->
-    <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-      import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-      import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-      const firebaseConfig = {
-        apiKey: "AIzaSyAMxWrQ_j9RoAUcHMiXPM0nnh32u9Y3SbA",
-        authDomain: "dashboardsulawesi.firebaseapp.com",
-        projectId: "dashboardsulawesi"
-      };
-
-      const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const db = getFirestore(app);
-      const provider = new GoogleAuthProvider();
-
-      window.fbAuth = auth;
-      window.fbDb = db;
-      window.fbProvider = provider;
-      window.signInWithPopup = signInWithPopup;
-      window.signOut = signOut;
-      window.getDoc = getDoc;
-      window.setDoc = setDoc;
-      window.doc = doc;
-
-      onAuthStateChanged(auth, (user) => {
-        const loginBtn = document.getElementById('loginBtn');
-        const logoutBtn = document.getElementById('logoutBtn');
-        const userInfo = document.getElementById('userInfo');
-
-        if (user) {
-          if (loginBtn) loginBtn.style.display = 'none';
-          if (logoutBtn) logoutBtn.style.display = 'inline-flex';
-          if (userInfo) userInfo.innerText = user.email;
-        } else {
-          if (loginBtn) loginBtn.style.display = 'inline-flex';
-          if (logoutBtn) logoutBtn.style.display = 'none';
-          if (userInfo) userInfo.innerText = '';
-        }
-      });
-    </script>
 </head>
 <body class="p-4 md:p-6 min-h-screen">
 
 <div class="max-w-[1400px] mx-auto space-y-6">
-    <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
+    <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col xl:flex-row justify-between items-center gap-4">
         <div class="flex items-center gap-4">
             <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center text-2xl">
                 <i class="fa-solid fa-map-location-dot"></i>
@@ -90,32 +57,36 @@
                 <p class="text-sm text-slate-500 font-medium" id="headerDates">Memuat jadwal...</p>
             </div>
         </div>
+        
         <div class="flex flex-wrap items-center gap-2">
-            <span id="userInfo" class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg"></span>
-            
-            <button id="loginBtn" onclick="handleLogin()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-brands fa-google"></i> Login Admin
-            </button>
-            
-            <button id="logoutBtn" onclick="handleLogout()" style="display:none;" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-right-from-bracket"></i> Logout
-            </button>
+            <!-- Autentikasi UI -->
+            <div id="authContainer" class="flex items-center gap-3 border-r border-slate-200 pr-3 mr-1">
+                <div id="userInfo" class="text-sm font-bold text-slate-700 hidden"></div>
+                <button id="loginBtn" onclick="loginGoogle()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
+                    <i class="fa-brands fa-google"></i> Login
+                </button>
+                <button id="logoutBtn" onclick="logoutGoogle()" class="px-4 py-2 bg-slate-100 border border-slate-200 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition items-center gap-2 hidden">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                </button>
+            </div>
 
+            <!-- Kontrol Aksi -->
             <button onclick="openProjectModal()" class="px-4 py-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-gear"></i> Pengaturan Proyek
+                <i class="fa-solid fa-gear"></i> Pengaturan
             </button>
             <button onclick="exportJSON()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-download"></i> Export Data
+                <i class="fa-solid fa-download"></i> Export
             </button>
             <button onclick="importJSON()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-upload"></i> Import Data
+                <i class="fa-solid fa-upload"></i> Import
             </button>
             <button onclick="resetDefaultData()" class="px-4 py-2 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-600 text-sm font-semibold rounded-lg shadow-sm transition inline-flex items-center gap-2">
-                <i class="fa-solid fa-rotate-left"></i> Reset Baseline
+                <i class="fa-solid fa-rotate-left"></i> Reset
             </button>
         </div>
     </header>
 
+    <!-- Bagian KPI Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 kpi-card flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center text-xl shrink-0">
@@ -162,6 +133,7 @@
         </div>
     </div>
 
+    <!-- Bagian Kurva S dan Progres AOI -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
             <div class="flex justify-between items-center mb-6">
@@ -190,13 +162,14 @@
         </div>
     </div>
 
+    <!-- Bagian Struktur Tree -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 md:p-8">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4 border-b border-slate-100 pb-4">
             <div>
                 <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
                     <i class="fa-solid fa-folder-tree text-indigo-500"></i> Manajemen Struktur Hierarki (Bobot Presisi)
                 </h2>
-                <p class="text-xs font-medium text-slate-500 mt-1">Struktur tertib sesuai bobot Tahap, AOI, Skala, dan Unsur (Penutup Lahan 25%, Lainnya 15%).</p>
+                <p class="text-xs font-medium text-slate-500 mt-1">Struktur tertib sesuai bobot Tahap, AOI, Skala, dan Unsur.</p>
             </div>
         </div>
 
@@ -204,35 +177,147 @@
     </div>
 </div>
 
+<!-- Modal Pengaturan Proyek -->
+<div id="projectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+        <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50/50">
+            <h3 class="text-lg font-bold text-slate-800">Pengaturan Proyek Utama</h3>
+            <button onclick="closeModal('projectModal')" class="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form onsubmit="saveProjectSettings(event)" class="p-6 space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Judul Pekerjaan</label>
+                <input type="text" id="inputProjTitle" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tanggal Mulai</label>
+                    <input type="date" id="inputProjStart" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tanggal Akhir</label>
+                    <input type="date" id="inputProjEnd" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" onclick="closeModal('projectModal')" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl transition">Batal</button>
+                <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+// --- INISIALISASI FIREBASE ---
+// TODO: Ganti dengan konfigurasi Firebase milik Anda
+const firebaseConfig = {
+    apiKey: "AIzaSyAMxWrQ_j9RoAUcHMiXPM0nnh32u9Y3SbA",
+    authDomain: "dashboardsulawesi.firebaseapp.com",
+    projectId: "dashboardsulawesi",
+    storageBucket: "dashboardsulawesi.firebasestorage.app",
+    messagingSenderId: "1050022519770",
+    appId: "1:1050022519770:web:e1c0c3aa639bb5214a56e3"
+};
+
+// Mencegah error inisialisasi ganda
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
+const auth = firebase.auth();
+const db = firebase.firestore();
+const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+let currentUser = null;
 let state = {};
 let sCurveChart = null;
 
-function escapeJS(str) {
-    return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
-}
+// --- LISTENER AUTENTIKASI ---
+auth.onAuthStateChanged(user => {
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userInfo = document.getElementById('userInfo');
 
-function formatDateID(dateStr) {
-    if(!dateStr) return '-';
-    const options = { year: 'numeric', month: 'short', day: 'numeric' };
-    return new Date(dateStr).toLocaleDateString('id-ID', options);
-}
-
-async function handleLogin() {
-    try {
-        await window.signInWithPopup(window.fbAuth, window.fbProvider);
-        alert("Berhasil login!");
-    } catch (error) {
-        console.error(error);
-        alert("Gagal login: " + error.message);
+    if (user) {
+        currentUser = user;
+        loginBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        logoutBtn.classList.add('inline-flex');
+        userInfo.classList.remove('hidden');
+        userInfo.innerText = `Hi, ${user.displayName.split(' ')[0]}`;
+        
+        loadStateFromFirebase();
+    } else {
+        currentUser = null;
+        loginBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        logoutBtn.classList.remove('inline-flex');
+        userInfo.classList.add('hidden');
+        userInfo.innerText = '';
+        
+        loadStateLocal(); // Jatuh kembali ke Local Storage jika tidak login
     }
+});
+
+function loginGoogle() { auth.signInWithPopup(googleProvider); }
+function logoutGoogle() { auth.signOut(); }
+
+// --- LOGIK LOAD & SAVE STATE ---
+function loadStateFromFirebase() {
+    db.collection('projects').doc(currentUser.uid).get().then(doc => {
+        if (doc.exists) {
+            state = doc.data();
+            ensureTreeState();
+        } else {
+            // Jika dokumen belum ada, ambil dari default atau lokal dan simpan ke Firebase
+            state = generateDefault60WeeksData();
+            saveState();
+        }
+        calculateProjectDates();
+        renderApp();
+    }).catch(error => {
+        console.error("Gagal mengambil data dari Firestore:", error);
+        loadStateLocal();
+    });
 }
 
-async function handleLogout() {
-    await window.signOut(window.fbAuth);
-    alert("Berhasil logout!");
+function loadStateLocal() {
+    const saved = localStorage.getItem('sulawesi_hierarchical_weights_v2');
+    if (saved) {
+        try { 
+            state = JSON.parse(saved); 
+            if(!state.tasks || state.tasks.length < 50) {
+                state = generateDefault60WeeksData();
+            }
+        } catch(e) { state = generateDefault60WeeksData(); }
+    } else {
+        state = generateDefault60WeeksData();
+    }
+    ensureTreeState();
+    calculateProjectDates();
+    renderApp();
 }
 
+function saveState() {
+    if (currentUser) {
+        db.collection('projects').doc(currentUser.uid).set(state)
+            .catch(error => console.error("Error menyimpan ke Firebase:", error));
+    }
+    // Tetap simpan ke lokal sebagai backup
+    localStorage.setItem('sulawesi_hierarchical_weights_v2', JSON.stringify(state));
+}
+
+window.onload = function() {
+    // Di-*handle* oleh onAuthStateChanged jika firebase aktif.
+    // Tambahkan kondisi fallback jika firebaseConfig belum diisi.
+    if(firebaseConfig.apiKey === "API_KEY_ANDA") {
+        console.warn("Konfigurasi Firebase belum diatur. Menggunakan Local Storage.");
+        loadStateLocal();
+    }
+};
+
+// --- FUNGSI GENERATOR DAN LOGIKA UTAMA APLIKASI (Tetap Dipertahankan) ---
 function generateDefault60WeeksData() {
     const aois = [
         { id: 'tahap_1', name: '1. Persiapan Produksi Peta Dasar Skala Menengah dan Kecil (Bobot: 5%)', weight: 5, collapsed: false },
@@ -250,74 +335,42 @@ function generateDefault60WeeksData() {
         'AOI 4: Sulbar, Sulut & Gorontalo (Bobot: 22.98%)', 
         'AOI 5: Sulawesi Tenggara (Bobot: 19.42%)'
     ];
-    
     const unsurNames = ['Bangunan & Fasum', 'Garis Pantai', 'Hipsografi', 'Penutup Lahan', 'Perairan', 'Transportasi & Utilitas'];
     const skalaNames = ['Skala 1:25.000 (Bobot: 30%)', 'Skala 1:50.000 (Bobot: 25%)', 'Skala 1:250.000 (Bobot: 20%)', 'Skala 1:500.000 (Bobot: 15%)', 'Skala 1:1.000.000 (Bobot: 10%)'];
 
-    // Tahap 1
     ['Penyusunan Rencana Kerja & Laporan Pendahuluan', 'Menyiapkan 9 (sembilan) data primer', 'Menyiapkan data dasar geospasial', 'Setup Infrastruktur MPS'].forEach((sub, i) => {
-        tasks.push({
-            id: `t_0_${i+1}`, aoiId: 'tahap_1', subCategory: 'Persiapan', name: `${i+1}. ${sub}`,
-            startWeek: 1, endWeek: 4, completed: false, completedWeek: null
-        });
+        tasks.push({ id: `t_0_${i+1}`, aoiId: 'tahap_1', subCategory: 'Persiapan', name: `${i+1}. ${sub}`, startWeek: 1, endWeek: 4, completed: false, completedWeek: null });
     });
 
-    // Tahap 2
     aoiTargetNames.forEach((aoiName, aoiIdx) => {
         const startW = 5 + (aoiIdx * 10);
         unsurNames.forEach((unsur, unsurIdx) => {
-            tasks.push({
-                id: `t2_${aoiIdx}_${unsurIdx}`, 
-                aoiId: 'tahap_2', 
-                subCategory: `${aoiName}`, 
-                name: `Seamless & QC 5K - ${unsur}`,
-                startWeek: startW, endWeek: startW + 8, 
-                completed: false, completedWeek: null
-            });
+            tasks.push({ id: `t2_${aoiIdx}_${unsurIdx}`, aoiId: 'tahap_2', subCategory: `${aoiName}`, name: `Seamless & QC 5K - ${unsur}`, startWeek: startW, endWeek: startW + 8, completed: false, completedWeek: null });
         });
     });
 
-    // Tahap 3
     aoiTargetNames.forEach((aoiName, aoiIdx) => {
         const startW = 10 + (aoiIdx * 10);
         skalaNames.forEach((skala, skalaIdx) => {
             unsurNames.forEach((unsur, unsurIdx) => {
-                tasks.push({
-                    id: `t3_${aoiIdx}_${skalaIdx}_${unsurIdx}`, 
-                    aoiId: 'tahap_3', 
-                    subCategory: `${aoiName} | ${skala}`, 
-                    name: `Generalisasi & QC - ${unsur}`,
-                    startWeek: startW, endWeek: startW + 9, 
-                    completed: false, completedWeek: null
-                });
+                tasks.push({ id: `t3_${aoiIdx}_${skalaIdx}_${unsurIdx}`, aoiId: 'tahap_3', subCategory: `${aoiName} | ${skala}`, name: `Generalisasi & QC - ${unsur}`, startWeek: startW, endWeek: startW + 9, completed: false, completedWeek: null });
             });
         });
     });
 
-    // Tahap 4
     aoiTargetNames.forEach((aoiName, i) => {
-        tasks.push({
-            id: `t_3_${i+1}`, aoiId: 'tahap_4', subCategory: 'Integrasi Regional',
-            name: `Integrasi Output ${aoiName} + Seamless Database`,
-            startWeek: 15 + (i * 10), endWeek: 20 + (i * 10), 
-            completed: false, completedWeek: null
-        });
+        tasks.push({ id: `t_3_${i+1}`, aoiId: 'tahap_4', subCategory: 'Integrasi Regional', name: `Integrasi Output ${aoiName} + Seamless Database`, startWeek: 15 + (i * 10), endWeek: 20 + (i * 10), completed: false, completedWeek: null });
     });
 
-    // Tahap 5
     for (let i = 1; i <= 30; i++) {
         const startW = (i - 1) * 2 + 1;
         const endW = Math.min(60, startW + 1);
-        tasks.push({
-            id: `t5_2w_${i}`, aoiId: 'tahap_5', subCategory: 'Laporan Berkala 2 Mingguan',
-            name: `Laporan 2 Mingguan Periode Ke-${i} (Mg ${startW}-${endW})`,
-            startWeek: startW, endWeek: endW, completed: false, completedWeek: null
-        });
+        tasks.push({ id: `t5_2w_${i}`, aoiId: 'tahap_5', subCategory: 'Laporan Berkala 2 Mingguan (30 Periode)', name: `Laporan 2 Mingguan Periode Ke-${i} (Mg ${startW}-${endW})`, startWeek: startW, endWeek: endW, completed: false, completedWeek: null });
     }
 
     tasks.push(
-        { id: 't5_sem_1', aoiId: 'tahap_5', subCategory: 'Laporan Semester', name: 'Laporan Semester 1 (Tengah Tahun)', startWeek: 24, endWeek: 28, completed: false, completedWeek: null },
-        { id: 't5_sem_2', aoiId: 'tahap_5', subCategory: 'Laporan Semester', name: 'Laporan Semester 2 / Akhir Tahun', startWeek: 56, endWeek: 60, completed: false, completedWeek: null }
+        { id: 't5_sem_1', aoiId: 'tahap_5', subCategory: 'Laporan Semester (2 Anak Laporan)', name: 'Laporan Semester 1 (Tengah Tahun)', startWeek: 24, endWeek: 28, completed: false, completedWeek: null },
+        { id: 't5_sem_2', aoiId: 'tahap_5', subCategory: 'Laporan Semester (2 Anak Laporan)', name: 'Laporan Semester 2 / Akhir Tahun', startWeek: 56, endWeek: 60, completed: false, completedWeek: null }
     );
 
     return {
@@ -327,36 +380,8 @@ function generateDefault60WeeksData() {
         currentWeek: 1,
         totalWeeks: 60,
         aois: aois,
-        tasks: tasks,
-        treeState: {}
+        tasks: tasks
     };
-}
-
-window.onload = async function() {
-    await loadState();
-};
-
-async function loadState() {
-    try {
-        if (window.doc && window.fbDb) {
-            const docRef = window.doc(window.fbDb, "dashboard_data", "sulawesi_v1");
-            const docSnap = await window.getDoc(docRef);
-            if (docSnap.exists()) {
-                state = docSnap.data();
-            } else {
-                state = generateDefault60WeeksData();
-            }
-        } else {
-            state = generateDefault60WeeksData();
-        }
-    } catch (error) {
-        console.warn("Gagal memuat dari Firebase, memuat fallback lokal:", error);
-        state = generateDefault60WeeksData();
-    }
-    
-    ensureTreeState();
-    calculateProjectDates();
-    renderApp();
 }
 
 function ensureTreeState() {
@@ -366,27 +391,12 @@ function ensureTreeState() {
     });
 }
 
-async function saveState() {
-    localStorage.setItem('sulawesi_hierarchical_weights_v2', JSON.stringify(state));
-
-    if (window.fbAuth && window.fbAuth.currentUser) {
-        try {
-            const docRef = window.doc(window.fbDb, "dashboard_data", "sulawesi_v1");
-            await window.setDoc(docRef, state);
-            console.log("Data tersimpan ke Cloud!");
-        } catch (error) {
-            console.error("Gagal menyimpan ke Firebase:", error);
-            alert("Akses Ditolak: Hanya Admin yang dapat menyimpan perubahan ke server.");
-        }
-    }
-}
-
 function resetDefaultData() {
     if (confirm('Kembalikan data ke pengaturan default? Semua progres akan di-reset.')) {
         state = generateDefault60WeeksData();
         ensureTreeState();
-        localStorage.removeItem('sulawesi_hierarchical_weights_v2');
         calculateProjectDates();
+        saveState();
         renderApp();
     }
 }
@@ -405,15 +415,11 @@ function calculateWeights() {
     const aoiWeights = [0.0074, 0.2418, 0.3268, 0.2298, 0.1942];
 
     state.aois.forEach(aoi => { aoi.weight = stageWeights[aoi.id] || 0; });
-
     state.tasks.forEach(t => {
-        if (t.aoiId === 'tahap_1') {
-            t.effectiveWeight = stageWeights['tahap_1'] / 4;
-        } else if (t.aoiId === 'tahap_4') {
-            t.effectiveWeight = stageWeights['tahap_4'] / 5;
-        } else if (t.aoiId === 'tahap_5') {
-            t.effectiveWeight = stageWeights['tahap_5'] / 32;
-        } else {
+        if (t.aoiId === 'tahap_1') t.effectiveWeight = stageWeights['tahap_1'] / 4;
+        else if (t.aoiId === 'tahap_4') t.effectiveWeight = stageWeights['tahap_4'] / 5;
+        else if (t.aoiId === 'tahap_5') t.effectiveWeight = stageWeights['tahap_5'] / 32;
+        else {
             let aoiIdx = -1;
             if (t.subCategory.includes('AOI 1:')) aoiIdx = 0;
             else if (t.subCategory.includes('AOI 2:')) aoiIdx = 1;
@@ -523,165 +529,377 @@ function renderAOIProgress() {
     });
 }
 
-function toggleTreeNode(key) {
-    if (!state.treeState) state.treeState = {};
-    state.treeState[key] = state.treeState[key] === false ? true : false;
-    renderTree();
-}
-
-function toggleTask(taskId) {
-    const task = state.tasks.find(t => t.id === taskId);
-    if (task) {
-        task.completed = !task.completed;
-        task.completedWeek = task.completed ? state.currentWeek : null;
-        saveState();
-        renderApp();
-    }
-}
-
-function taskHTML(task) {
-    return `
-        <label class="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-100 hover:border-slate-300 cursor-pointer transition">
-            <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="w-4 h-4 accent-indigo-600 rounded">
-            <span class="text-xs ${task.completed ? 'line-through text-slate-400' : 'text-slate-700 font-medium'} truncate">${task.name}</span>
-            <span class="text-[10px] text-slate-400 ml-auto font-mono shrink-0">${task.effectiveWeight.toFixed(2)}%</span>
-        </label>
-    `;
-}
-
 function renderTree() {
     const container = document.getElementById('tree-container');
     container.innerHTML = '';
 
-    if (!state.aois || state.aois.length === 0) {
+    if (state.aois.length === 0) {
         container.innerHTML = `<div class="p-8 text-center text-slate-400">Belum ada Tahapan Utama.</div>`;
         return;
     }
 
     state.aois.forEach(aoi => {
         const aoiTasks = state.tasks.filter(t => t.aoiId === aoi.id);
-        const aoiCard = document.createElement('div');
-        aoiCard.className = "bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm transition-all p-4 mb-4";
+        const aoiCompletedWeight = aoiTasks.filter(t => t.completed).reduce((s, t) => s + t.effectiveWeight, 0);
+        const aoiProgressPercent = aoi.weight > 0 ? (aoiCompletedWeight / aoi.weight) * 100 : 0;
 
-        let tasksHTML = aoiTasks.map(task => taskHTML(task)).join('');
-        
+        const stageOpen = aoi.treeOpen !== false;
+        const aoiCard = document.createElement('div');
+        aoiCard.className = "bg-white border border-slate-200 rounded-xl overflow-hidden shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] transition-all";
+
+        const stageAllDone = aoiTasks.length > 0 && aoiTasks.every(t => t.completed);
+        const stageSomeDone = aoiTasks.some(t => t.completed) && !stageAllDone;
+
+        let bodyHTML = '';
+
+        if (stageOpen) {
+            if (aoi.id === 'tahap_2') {
+                const groups = {};
+                aoiTasks.forEach(t => {
+                    const g = t.subCategory || 'Umum';
+                    if (!groups[g]) groups[g] = [];
+                    groups[g].push(t);
+                });
+
+                bodyHTML = Object.entries(groups).map(([groupName, tasks]) => {
+                    const groupKey = `t2_${btoa(unescape(encodeURIComponent(groupName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const open = state.treeState?.[groupKey] !== false;
+                    const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                    const someDone = tasks.some(t => t.completed) && !allDone;
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${groupKey}')" class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox" ${allDone ? 'checked' : ''} ${someDone ? 'data-indeterminate="true"' : ''} onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(groupName)}')" class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${groupName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500 shrink-0">${tasks.filter(t=>t.completed).length}/${tasks.length} Selesai</span>
+                        </div>
+                        ${open ? `
+                        <!-- PERBAIKAN TREE LAYOUT: Flex Column + Border Left -->
+                        <div class="flex flex-col gap-2 pl-6 ml-3 border-l-2 border-slate-200 mt-2">
+                            ${tasks.map(task => taskHTML(task)).join('')}
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+
+            } else if (aoi.id === 'tahap_3') {
+                const aoiGroups = {};
+                aoiTasks.forEach(t => {
+                    const parts = (t.subCategory || 'Umum').split(' | ');
+                    const aoiName = parts[0] || 'Umum';
+                    const scaleName = parts[1] || 'Umum';
+                    if (!aoiGroups[aoiName]) aoiGroups[aoiName] = {};
+                    if (!aoiGroups[aoiName][scaleName]) aoiGroups[aoiName][scaleName] = [];
+                    aoiGroups[aoiName][scaleName].push(t);
+                });
+
+                bodyHTML = Object.entries(aoiGroups).map(([aoiName, scales]) => {
+                    const aoiKey = `tree_t3_aoi_${btoa(unescape(encodeURIComponent(aoiName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const aoiOpen = state.treeState?.[aoiKey] !== false;
+                    const aoiLeafTasks = Object.values(scales).flat();
+                    const aoiAllDone = aoiLeafTasks.length > 0 && aoiLeafTasks.every(t=>t.completed);
+                    const aoiSomeDone = aoiLeafTasks.some(t=>t.completed) && !aoiAllDone;
+
+                    const scalesHTML = Object.entries(scales).map(([scaleName, tasks]) => {
+                        const scaleKey = `tree_t3_scale_${btoa(unescape(encodeURIComponent(aoiName + '|' + scaleName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                        const scaleOpen = state.treeState?.[scaleKey] !== false;
+                        const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                        const someDone = tasks.some(t => t.completed) && !allDone;
+
+                        return `
+                        <div class="ml-8 mb-3 bg-white border border-slate-200 rounded-lg overflow-hidden">
+                            <div class="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-200">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <button onclick="toggleTreeNode('${scaleKey}')" class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                        <i class="fa-solid ${scaleOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[10px]"></i>
+                                    </button>
+                                    <input type="checkbox" ${allDone ? 'checked' : ''} ${someDone ? 'data-indeterminate="true"' : ''} onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(tasks[0].subCategory)}')" class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                    <span class="text-xs font-bold text-slate-700 truncate">${scaleName}</span>
+                                </div>
+                                <span class="text-[10px] font-semibold text-slate-500">${tasks.filter(t=>t.completed).length}/${tasks.length}</span>
+                            </div>
+                            ${scaleOpen ? `
+                            <!-- PERBAIKAN TREE LAYOUT: Flex Column + Border Left -->
+                            <div class="flex flex-col gap-2 pl-6 ml-3 border-l-2 border-slate-200 mt-2 mb-2">
+                                ${tasks.map(task => taskHTML(task)).join('')}
+                            </div>` : ''}
+                        </div>`;
+                    }).join('');
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${aoiKey}')" class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${aoiOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox" ${aoiAllDone ? 'checked' : ''} ${aoiSomeDone ? 'data-indeterminate="true"' : ''} onclick="toggleTaskSet(event, '${aoi.id}', '${escapeJS(aoiName)}')" class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${aoiName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500">${aoiLeafTasks.filter(t=>t.completed).length}/${aoiLeafTasks.length}</span>
+                        </div>
+                        ${aoiOpen ? scalesHTML : ''}
+                    </div>`;
+                }).join('');
+
+            } else {
+                const groups = {};
+                aoiTasks.forEach(t => {
+                    const g = t.subCategory || 'Umum';
+                    if (!groups[g]) groups[g] = [];
+                    groups[g].push(t);
+                });
+
+                bodyHTML = Object.entries(groups).map(([groupName, tasks]) => {
+                    const groupKey = `stage_${aoi.id}_${btoa(unescape(encodeURIComponent(groupName))).replace(/[^a-zA-Z0-9]/g,'')}`;
+                    const open = state.treeState?.[groupKey] !== false;
+                    const allDone = tasks.length > 0 && tasks.every(t => t.completed);
+                    const someDone = tasks.some(t => t.completed) && !allDone;
+
+                    return `
+                    <div class="mb-4 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5">
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button onclick="toggleTreeNode('${groupKey}')" class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                                    <i class="fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'} text-[11px]"></i>
+                                </button>
+                                <input type="checkbox" ${allDone ? 'checked' : ''} ${someDone ? 'data-indeterminate="true"' : ''} onclick="toggleTaskParent(event, '${aoi.id}', '${escapeJS(groupName)}')" class="parent-check w-4 h-4 cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-bold text-slate-800 uppercase tracking-wide truncate">${groupName}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500">${tasks.filter(t=>t.completed).length}/${tasks.length} Selesai</span>
+                        </div>
+                        ${open ? `
+                        <!-- PERBAIKAN TREE LAYOUT: Flex Column + Border Left -->
+                        <div class="flex flex-col gap-2 pl-6 ml-3 border-l-2 border-slate-200 mt-2">
+                            ${tasks.map(task => taskHTML(task)).join('')}
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+        }
+
         aoiCard.innerHTML = `
-            <div class="font-bold text-sm text-slate-800 mb-3 flex justify-between items-center">
-                <span>${aoi.name}</span>
-                <span class="text-xs bg-slate-100 px-2.5 py-1 rounded-full text-slate-600 font-mono">${aoiTasks.filter(t=>t.completed).length}/${aoiTasks.length} Done</span>
+            <div class="bg-slate-100 px-5 py-3.5 flex items-center justify-between border-b border-slate-200 gap-3">
+                <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <button onclick="toggleStageTree('${aoi.id}')" class="text-slate-400 hover:text-indigo-600 w-6 h-6 flex items-center justify-center rounded shrink-0">
+                        <i class="fa-solid ${stageOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[13px]"></i>
+                    </button>
+                    <input type="checkbox" ${stageAllDone ? 'checked' : ''} ${stageSomeDone ? 'data-indeterminate="true"' : ''} onclick="toggleStageCheckbox(event, '${aoi.id}')" class="parent-check w-4 h-4 cursor-pointer accent-indigo-600 shrink-0">
+                    <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                        <span class="font-bold text-sm text-slate-800 truncate">${aoi.name}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${aoiProgressPercent >= 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'} shrink-0">${aoiProgressPercent.toFixed(1)}% Selesai</span>
+                    </div>
+                </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                ${tasksHTML}
-            </div>
+            <div class="${stageOpen ? 'block' : 'hidden'} p-4 bg-white">${bodyHTML}</div>
         `;
+
         container.appendChild(aoiCard);
     });
+
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.parent-check[data-indeterminate="true"]').forEach(cb => { cb.indeterminate = true; });
+    });
+}
+
+function taskHTML(task) {
+    return `
+        <div class="tree-line bg-white border border-slate-200 rounded-lg p-2.5 flex items-center justify-between gap-3 hover:border-indigo-300 transition-colors w-full">
+            <div class="flex items-center gap-3 flex-1 min-w-0">
+                <input type="checkbox" ${task.completed ? 'checked' : ''} onclick="handleCheckboxClick(event, '${task.id}')" class="w-4 h-4 cursor-pointer accent-emerald-500 shrink-0">
+                <div class="flex flex-col min-w-0">
+                    <span class="text-[12px] font-bold ${task.completed ? 'text-slate-400 line-through' : 'text-slate-700'}">${task.name}</span>
+                    <div class="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                        <span>Mg ${task.startWeek}-${task.endWeek}</span>
+                        <span>Bobot: ${task.effectiveWeight.toFixed(4)}%</span>
+                        ${task.completed ? `<span class="text-emerald-600 font-semibold">• Selesai Mg ${task.completedWeek}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        </div>`;
+}
+
+function escapeJS(value) { return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+function toggleStageTree(id) {
+    const aoi = state.aois.find(a => a.id === id);
+    if (!aoi) return;
+    aoi.treeOpen = aoi.treeOpen === false;
+    saveState(); renderTree();
+}
+
+function toggleTreeNode(key) {
+    if (!state.treeState) state.treeState = {};
+    state.treeState[key] = state.treeState[key] === false;
+    saveState(); renderTree();
+}
+
+function toggleStageCheckbox(event, stageId) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId);
+    toggleTaskCollection(tasks, `seluruh pekerjaan pada ${state.aois.find(a=>a.id===stageId)?.name || 'tahap ini'}`);
+}
+
+function toggleTaskSet(event, stageId, aoiName) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId && (t.subCategory || '').startsWith(aoiName));
+    toggleTaskCollection(tasks, aoiName);
+}
+
+function toggleTaskParent(event, stageId, groupName) {
+    event.preventDefault();
+    const tasks = state.tasks.filter(t => t.aoiId === stageId && t.subCategory === groupName);
+    toggleTaskCollection(tasks, groupName);
+}
+
+function toggleTaskCollection(tasks, label) {
+    if (!tasks.length) return;
+    const allDone = tasks.every(t => t.completed);
+
+    if (allDone) {
+        if (confirm(`Batalkan status selesai untuk seluruh pekerjaan pada "${label}"?`)) {
+            tasks.forEach(t => { t.completed = false; t.completedWeek = null; });
+            saveState(); renderApp();
+        }
+        return;
+    }
+
+    const defaultWeek = state.currentWeek || 1;
+    const inputWeek = prompt(`Selesaikan seluruh pekerjaan pada "${label}"?\nMasukkan minggu penyelesaian (1-60):`, defaultWeek);
+
+    if (inputWeek !== null) {
+        const parsedWeek = parseInt(inputWeek);
+        if (!isNaN(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 60) {
+            tasks.forEach(t => { t.completed = true; t.completedWeek = parsedWeek; });
+            saveState(); renderApp();
+        } else {
+            alert("Nomor minggu tidak valid! Masukkan angka antara 1 sampai 60.");
+        }
+    }
+}
+
+function handleCheckboxClick(event, id) {
+    event.preventDefault(); 
+    const task = state.tasks.find(t => t.id === id);
+    if (!task) return;
+
+    if (task.completed) {
+        if (confirm(`Batalkan status selesai untuk "${task.name}"?`)) {
+            task.completed = false; task.completedWeek = null;
+            saveState(); renderApp();
+        }
+    } else {
+        const defaultWeek = state.currentWeek || 1;
+        const inputWeek = prompt(`Konfirmasi Minggu Penyelesaian untuk "${task.name}":\nMasukkan nomor minggu (1 - 60):`, defaultWeek);
+        if (inputWeek !== null) {
+            const parsedWeek = parseInt(inputWeek);
+            if (!isNaN(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 60) {
+                task.completed = true; task.completedWeek = parsedWeek;
+                saveState(); renderApp();
+            } else {
+                alert("Nomor minggu tidak valid! Masukkan angka antara 1 sampai 60.");
+            }
+        }
+    }
 }
 
 function renderChart() {
     const ctx = document.getElementById('sCurveChart').getContext('2d');
-    
-    const weeks = Array.from({length: 60}, (_, i) => `Mg ${i + 1}`);
+    const labels = [];
     const targetData = [];
     const realisasiData = [];
-
     let cumTarget = 0;
-    let cumRealisasi = 0;
 
     for (let w = 1; w <= 60; w++) {
-        let wTarget = 0;
-        let wRealisasi = 0;
-
+        labels.push(`Mg ${w}`);
+        let weekTargetWeight = 0;
         state.tasks.forEach(t => {
             if (w >= t.startWeek && w <= t.endWeek) {
-                wTarget += t.effectiveWeight / ((t.endWeek - t.startWeek) + 1);
-            }
-            if (t.completed && t.completedWeek === w) {
-                wRealisasi += t.effectiveWeight;
+                const duration = (t.endWeek - t.startWeek) + 1;
+                weekTargetWeight += (t.effectiveWeight / duration);
             }
         });
-
-        cumTarget += wTarget;
-        targetData.push(cumTarget.toFixed(2));
+        cumTarget += weekTargetWeight;
+        targetData.push(parseFloat(cumTarget.toFixed(2)));
 
         if (w <= state.currentWeek) {
-            cumRealisasi += wRealisasi;
-            realisasiData.push(cumRealisasi.toFixed(2));
+            let cumReal = 0;
+            state.tasks.forEach(t => {
+                if (t.completed && t.completedWeek <= w) cumReal += t.effectiveWeight;
+            });
+            realisasiData.push(parseFloat(cumReal.toFixed(2)));
         } else {
             realisasiData.push(null);
         }
     }
 
     if (sCurveChart) sCurveChart.destroy();
-
     sCurveChart = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: weeks,
+            labels: labels,
             datasets: [
-                {
-                    label: 'Target Kumulatif (%)',
-                    data: targetData,
-                    borderColor: '#3b82f6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.3,
-                    pointRadius: 0
-                },
-                {
-                    label: 'Realisasi Kumulatif (%)',
-                    data: realisasiData,
-                    borderColor: '#10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    borderWidth: 3,
-                    fill: true,
-                    tension: 0.1,
-                    pointRadius: 2
-                }
+                { label: 'Target Kumulatif', data: targetData, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 },
+                { label: 'Realisasi Kumulatif', data: realisasiData, borderColor: '#10b981', backgroundColor: 'transparent', borderDash: [4, 4], fill: false, tension: 0.35, borderWidth: 3, pointRadius: 0, pointHoverRadius: 5 }
             ]
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'top' }
-            },
-            scales: {
-                y: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
-            }
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 15 } } },
+            plugins: { tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y}%` } } }
         }
     });
 }
 
-function openProjectModal() { document.getElementById('projectModal').classList.remove('opacity-0', 'pointer-events-none'); }
+function showModal(id) { document.getElementById(id).classList.remove('opacity-0', 'pointer-events-none'); }
 function closeModal(id) { document.getElementById(id).classList.add('opacity-0', 'pointer-events-none'); }
-function exportJSON() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
-    const dlAnchor = document.createElement('a');
-    dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `dashboard_sulawesi_${new Date().toISOString().slice(0,10)}.json`);
-    dlAnchor.click();
+
+function openProjectModal() {
+    document.getElementById('inputProjTitle').value = state.projectTitle;
+    document.getElementById('inputProjStart').value = state.startDate;
+    document.getElementById('inputProjEnd').value = state.endDate;
+    showModal('projectModal');
 }
-function importJSON() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/json';
-    input.onchange = e => {
-        const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.readAsText(file, 'UTF-8');
-        reader.onload = readerEvent => {
-            try {
-                state = JSON.parse(readerEvent.target.result);
-                ensureTreeState();
-                calculateProjectDates();
-                saveState();
-                renderApp();
-            } catch(err) { alert('Format file JSON tidak valid.'); }
-        }
-    }
-    input.click();
+
+function saveProjectSettings(e) {
+    e.preventDefault();
+    state.projectTitle = document.getElementById('inputProjTitle').value;
+    state.startDate = document.getElementById('inputProjStart').value;
+    state.endDate = document.getElementById('inputProjEnd').value;
+    calculateProjectDates();
+    saveState(); closeModal('projectModal'); renderApp();
+}
+
+function formatDateID(dateStr) {
+    if(!dateStr) return '';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function exportJSON() { 
+    const dataStr="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(state, null, 2)); 
+    const dl=document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "Dashboard_Bobot_Hierarkis.json"); dl.click(); 
+}
+
+function importJSON() { 
+    const input=document.createElement('input'); input.type='file'; input.accept='application/json'; 
+    input.onchange=e=>{ 
+        const file=e.target.files[0]; const reader=new FileReader(); 
+        reader.readAsText(file, 'UTF-8'); 
+        reader.onload=ev=>{ 
+            try{ 
+                const content=JSON.parse(ev.target.result); 
+                if(content.aois&&content.tasks){ state=content; ensureTreeState(); calculateProjectDates(); saveState(); renderApp(); alert('Data berhasil diimpor!'); } 
+            }catch(err){alert('Format file JSON tidak valid!');} 
+        } 
+    }; 
+    input.click(); 
 }
 </script>
 </body>
