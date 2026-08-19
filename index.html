@@ -207,11 +207,7 @@
 
 <script>
 // --- INISIALISASI FIREBASE ---
-const firebaseConfig = {
-    apiKey: "AIzaSyAMxWrQ_j9RoAUcHMiXPM0nnh32u9Y3SbA",
-    authDomain: "dashboardsulawesi.firebaseapp.com",
-    ...
-};
+import { firebaseConfig } from './config.js'; // Mengambil dari file config.js
 
 if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
