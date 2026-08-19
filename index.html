@@ -860,11 +860,24 @@ function formatDateID(dateStr) {
     return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-    // --- TAMBAHKAN BARIS INI DI BAGIAN BAWAH SCRIPT MODULE ANDA ---
+    // --- DAFTARKAN KE GLOBAL WINDOW ---
+
+// 1. Autentikasi & Modal
 window.loginGoogle = loginGoogle;
 window.logoutGoogle = logoutGoogle;
 window.openProjectModal = openProjectModal;
 window.closeModal = closeModal;
+window.saveProjectSettings = saveProjectSettings;
+
+// 2. Expand/Collapse Tree (Tampilan Folder)
+window.toggleStageTree = toggleStageTree;
+window.toggleTreeNode = toggleTreeNode;
+
+// 3. Modifikasi Checkbox / Status Tugas
+window.handleCheckboxClick = handleCheckboxClick;
+window.toggleStageCheckbox = toggleStageCheckbox;
+window.toggleTaskSet = toggleTaskSet;
+window.toggleTaskParent = toggleTaskParent;
     
 </script>
 </body>
